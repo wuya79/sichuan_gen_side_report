@@ -286,12 +286,23 @@ def gen_txt():
             else:
                 _cont_avgs = [float(x.get("均价", 0)) for x in _cont_list if x.get("均价") and float(x.get("均价", 0)) > 0]
                 _cont_avg = f"{sum(_cont_avgs) / len(_cont_avgs):.0f}" if _cont_avgs else ""
-        # 月度平台价（谷平峰三等分均值——与售电侧/周报口径一致；2026-09-23审计修复旧版24时段简单均值）
+        # 月度交易价格：优先人工Excel统计（monthly_trade_stats，与日报/周报同源同口径）
+        # 2026-12-13：12月Excel已录入stats（月度成交374.1），旧JSON只到11月
+        _this_month = datetime.now().strftime("%Y-%m")
+        try:
+            sys.path.insert(0, str(RAYDON_PATH))
+            import monthly_trade_stats as _mts
+            _ms_m = (_mts.get_month(_this_month) or {}).get("月度") or {}
+            if _ms_m.get("avg_simple"):
+                monthly_price = f"{_ms_m['avg_simple']:.0f}"
+        except Exception:
+            pass
+
+        # 兜底：旧月度平台价文件（谷平峰三等分加权）
         _mp_path = "/home/ubuntu/sichuan_hydro_price/.monthly_platform_prices.json"
-        if _os2.path.exists(_mp_path):
+        if not monthly_price and _os2.path.exists(_mp_path):
             with open(_mp_path) as _f:
                 _mp_data = _json2.load(_f)
-            _this_month = datetime.now().strftime("%Y-%m")
             _mp_prices = _mp_data.get(_this_month, {}).get("prices", {})
             if not _mp_prices:
                 # 2026-11-01: 11月起人工只录入成交均价(无24时段明细) → 单值兜底
